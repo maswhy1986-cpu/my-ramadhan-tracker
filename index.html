@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ramadhan Ibadah Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700&family=Amiri:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f0f4f8;
+        }
+
+        .font-arabic { 
+            font-family: 'Amiri', serif;
+            line-height: 2.2;
+        }
+        
+        .gradient-card { background: linear-gradient(135deg, #065f46 0%, #047857 100%); }
+
+        .progress-ring {
+            transition: stroke-dashoffset 0.35s;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+        }
+
+        .custom-checkbox:checked + label {
+            background-color: #059669;
+            color: white;
+            border-color: #059669;
+            box-shadow: 0 4px 6px -1px rgba(5, 150, 105, 0.2);
+        }
+
+        .custom-checkbox:checked + label i {
+            color: white !important;
+        }
+
+        .buka-puasa { background-color: #fef3c7 !important; color: #92400e !important; border-color: #f59e0b !important; }
+        
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        
+        .nav-item.active { color: #059669; }
+        .nav-item.active i { transform: translateY(-4px); color: #059669; }
+
+        .toggle-btn.active { background-color: #059669; color: white; border-color: #059669; }
+    </style>
+</head>
+<body class="pb-24">
+
+    <!-- Header -->
+    <div class="gradient-card text-white p-8 rounded-b-[3rem] shadow-lg mb-8">
+        <div class="max-w-md mx-auto">
+            <div class="flex justify-between items-start mb-6">
+                <div>
+                    <h1 class="text-2xl font-bold">Ramadhan Kariim! 🌙</h1>
+                    <p class="opacity-80 text-sm font-medium" id="user-display">Arif Wahyudin</p>
+                </div>
+                <div class="text-right">
+                    <p id="full-date" class="text-[10px] font-bold uppercase tracking-wider opacity-90"></p>
+                    <p id="hijri-date" class="text-xs font-semibold opacity-75 italic"></p>
+                </div>
+            </div>
+            
+            <div class="bg-white/20 backdrop-blur-md rounded-2xl p-6 flex items-center justify-between">
+                <div>
+                    <p class="text-xs uppercase tracking-wider opacity-70">Progres Tadarus</p>
+                    <h2 id="quran-status" class="text-2xl font-bold">Juz 0</h2>
+                    <p id="quran-percent" class="text-sm">0% menuju Khatam</p>
+                </div>
+                <div class="relative w-16 h-16">
+                    <svg class="w-full h-full">
+                        <circle cx="32" cy="32" r="28" stroke="rgba(255,255,255,0.2)" stroke-width="4" fill="transparent" />
+                        <circle id="progress-circle" cx="32" cy="32" r="28" stroke="white" stroke-width="4" fill="transparent" 
+                            stroke-dasharray="175.9" stroke-dashoffset="175.9" class="progress-ring" />
+                    </svg>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content Tabs -->
+    <div class="max-w-md mx-auto px-4">
+        
+        <!-- Tab 1: Beranda & Input -->
+        <div id="tab-home" class="tab-content active space-y-6">
+            <!-- Hadits Section -->
+            <div class="bg-white rounded-3xl p-6 shadow-sm border border-gray-100">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-emerald-100 text-emerald-700 rounded-xl flex items-center justify-center">
+                            <i class="fa-solid fa-quote-left"></i>
+                        </div>
+                        <h3 class="font-bold text-gray-800">Hadits Hari Ini</h3>
+                    </div>
+                    <button onclick="fetchNewHadits()" class="text-emerald-600 p-2 hover:bg-emerald-50 rounded-full transition-all">
+                        <i class="fa-solid fa-arrows-rotate"></i>
+                    </button>
+                </div>
+                <div id="hadits-content" class="space-y-4">
+                    <!-- Hadits content injected here -->
+                </div>
+            </div>
+
+            <!-- Shalat Section -->
+            <div class="bg-white rounded-3xl p-6 shadow-sm border border-gray-100">
+                <h3 class="font-bold text-gray-800 mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-clock text-blue-500"></i> Waktu Shalat
+                </h3>
+                <div id="prayer-times-container" class="grid grid-cols-3 gap-2 text-center"></div>
+            </div>
+
+            <!-- Amalan Section -->
+            <div class="bg-white rounded-3xl p-6 shadow-sm border border-gray-100">
+                <h3 class="font-bold text-gray-800 mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-list-check text-amber-500"></i> Amalan Hari Ini
+                </h3>
+                <div class="grid grid-cols-2 gap-3" id="checklist-container"></div>
+            </div>
+
+            <!-- Tadarus Section -->
+            <div class="bg-white rounded-3xl p-6 shadow-sm border border-gray-100">
+                <h3 class="font-bold text-gray-800 mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-book-quran text-emerald-500"></i> Update Progres Tadarus
+                </h3>
+                <input type="number" id="juz-input" min="0" max="30" step="0.1" value="0" class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 mb-3 font-semibold text-center text-xl text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all">
+                <button onclick="updateQuran(event)" class="w-full bg-emerald-600 text-white font-bold py-4 rounded-xl shadow-md hover:bg-emerald-700 transition-colors">Simpan & Sync</button>
+            </div>
+        </div>
+
+        <!-- Tab 2: Progres & Statistik -->
+        <div id="tab-stats" class="tab-content space-y-6">
+            <div class="bg-white rounded-3xl p-6 shadow-sm border border-gray-100">
+                <h3 class="font-bold text-gray-800 mb-6 flex items-center gap-2">
+                    <i class="fa-solid fa-chart-line text-emerald-500"></i> Statistik Amalan
+                </h3>
+                
+                <div id="stats-container" class="space-y-5"></div>
+                
+                <div class="mt-8 p-4 bg-emerald-50 rounded-2xl border border-emerald-100">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="text-2xl">🏆</div>
+                            <div>
+                                <p class="text-xs text-emerald-700 font-bold uppercase">Total Skor Hari Ini</p>
+                                <p id="total-score" class="text-xl font-bold text-emerald-900">0/10 Amalan</p>
+                            </div>
+                        </div>
+                        <div id="score-badge" class="px-3 py-1 bg-emerald-600 text-white text-[10px] font-bold rounded-full">
+                            NEWBIE
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-3xl p-6 shadow-sm border border-gray-100">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="font-bold text-gray-800 flex items-center gap-2">
+                        <i class="fa-solid fa-chart-area text-blue-500"></i> Tren Ibadah
+                    </h3>
+                    <div class="flex bg-gray-100 p-1 rounded-xl">
+                        <button onclick="updateChartRange(7)" id="range-7" class="toggle-btn active text-[10px] px-3 py-1.5 rounded-lg font-bold transition-all">7 Hari</button>
+                        <button onclick="updateChartRange(30)" id="range-30" class="toggle-btn text-[10px] px-3 py-1.5 rounded-lg font-bold transition-all">30 Hari</button>
+                    </div>
+                </div>
+                <div class="relative h-64 w-full">
+                    <canvas id="monthlyChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Bottom Navigation Bar -->
+    <div class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 px-8 py-3 flex justify-around items-center shadow-[0_-4px_10px_rgba(0,0,0,0.05)] z-50">
+        <button onclick="switchTab('home')" id="nav-home" class="nav-item active flex flex-col items-center gap-1 transition-all">
+            <i class="fa-solid fa-house text-xl"></i>
+            <span class="text-[10px] font-bold uppercase">Utama</span>
+        </button>
+        <button onclick="switchTab('stats')" id="nav-stats" class="nav-item flex flex-col items-center gap-1 transition-all text-gray-400">
+            <i class="fa-solid fa-chart-simple text-xl"></i>
+            <span class="text-[10px] font-bold uppercase">Progres</span>
+        </button>
+    </div>
+
+    <script>
+        const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby0ga4EBb6GXu9YOzLOqwFvtpQviE00fdT7om2zfXfSX3WxsR8hhdAXGQKNKmqOhtcJPQ/exec';
+
+        const amalan = [
+            { id: 'subuh', label: 'Subuh Berjamaah', icon: 'fa-mosque' }, 
+            { id: 'dzuhur', label: 'Dzuhur Berjamaah', icon: 'fa-sun' },
+            { id: 'ashar', label: 'Ashar Berjamaah', icon: 'fa-cloud-sun' }, 
+            { id: 'maghrib', label: 'Maghrib Berjamaah', icon: 'fa-moon' },
+            { id: 'isya', label: 'Isya Berjamaah', icon: 'fa-star-and-crescent' }, 
+            { id: 'dhuha', label: 'Shalat Dhuha', icon: 'fa-lightbulb' },
+            { id: 'tarawih', label: 'Tarawih Berjamaah', icon: 'fa-hands-praying' }, 
+            { id: 'tahajud', label: 'Shalat Tahajud', icon: 'fa-bed' },
+            { id: 'sedekah', label: 'Sedekah', icon: 'fa-hand-holding-heart' }, 
+            { id: 'witir', label: 'Shalat Witir', icon: 'fa-gem' }
+        ];
+
+        const lockedPrayers = [
+            { label: 'Imsak', time: '04:31', type: 'imsak' },
+            { label: 'Subuh', time: '04:41', type: 'fajr' },
+            { label: 'Dzuhur', time: '12:10', type: 'dhuhr' },
+            { label: 'Ashar', time: '15:22', type: 'asr' },
+            { label: 'Maghrib', time: '18:18', type: 'maghrib' },
+            { label: 'Isya', time: '19:29', type: 'isha' }
+        ];
+
+        const ramadhanHadits = [
+            { arab: "مَنْ صَامَ رَمَضَانَ إِيمَانًا وَاحْتِسَابًا غُفِرَ لَهُ مَا تَقَدَّمَ مِنْ ذَنْبِهِ", id: "Barangsiapa yang berpuasa Ramadhan karena iman dan mengharap pahala, maka diampuni dosa-dosanya yang telah lalu.", perawi: "HR. Bukhari & Muslim" },
+            { arab: "الصَّوْمُ جُنَّةٌ", id: "Puasa adalah perisai (dari api neraka atau kemaksiatan).", perawi: "HR. Bukhari & Muslim" },
+            { arab: "خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ", id: "Sebaik-baik kalian adalah yang belajar Al-Quran dan mengajarkannya.", perawi: "HR. Bukhari" },
+            { arab: "لِلصَّائِمِ فَرْحَتَانِ يَفْرَحُهُمَا إِذَا أَفْطَرَ فَرِحَ وَإِذَا لَقِيَ رَبَّهُ فَرِحَ بِصَوْمِهِ", id: "Bagi orang yang berpuasa akan mendapatkan dua kebahagiaan: kebahagiaan ketika berbuka dan kebahagiaan ketika berjumpa Rabbnya.", perawi: "HR. Muslim" },
+            { arab: "تَسَحَّرُوا فَإِنَّ فِي السَّحُورِ بَرَكَةً", id: "Bersahurlah kalian, karena sesungguhnya dalam sahur itu terdapat keberkahan.", perawi: "HR. Bukhari & Muslim" }
+        ];
+
+        let myChart = null;
+        let currentRange = 7;
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+            document.getElementById('tab-' + tabId).classList.add('active');
+
+            document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active', 'text-gray-400'));
+            document.querySelectorAll('.nav-item').forEach(nav => {
+                if(nav.id !== 'nav-' + tabId) nav.classList.add('text-gray-400');
+            });
+            document.getElementById('nav-' + tabId).classList.add('active');
+
+            if(tabId === 'stats') {
+                renderStats();
+                renderMonthlyChart(currentRange);
+            }
+        }
+
+        function updateChartRange(range) {
+            currentRange = range;
+            document.querySelectorAll('.toggle-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById('range-' + range).classList.add('active');
+            renderMonthlyChart(range);
+        }
+
+        function renderStats() {
+            const statsContainer = document.getElementById('stats-container');
+            const savedChecklist = JSON.parse(localStorage.getItem('ramadhan_checklist') || '{}');
+            let completed = 0;
+
+            statsContainer.innerHTML = amalan.map(item => {
+                const isDone = savedChecklist[item.id];
+                if(isDone) completed++;
+                return `
+                    <div class="flex items-center gap-4">
+                        <div class="w-10 h-10 rounded-xl flex items-center justify-center transition-all ${isDone ? 'bg-emerald-100 text-emerald-600 border border-emerald-200' : 'bg-gray-100 text-gray-300 border border-gray-100'}">
+                            <i class="fa-solid ${item.icon} text-sm"></i>
+                        </div>
+                        <div class="flex-1">
+                            <div class="flex justify-between items-end mb-1.5">
+                                <span class="text-[11px] font-bold uppercase tracking-tight ${isDone ? 'text-gray-700' : 'text-gray-400'}">${item.label}</span>
+                                <span class="text-[10px] font-bold ${isDone ? 'text-emerald-600' : 'text-gray-300'}">
+                                    ${isDone ? '<i class="fa-solid fa-circle-check"></i> LUNAS' : '<i class="fa-regular fa-circle"></i> BELUM'}
+                                </span>
+                            </div>
+                            <div class="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
+                                <div class="h-full transition-all duration-500 ${isDone ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.3)]' : 'bg-gray-200'}" style="width: ${isDone ? '100%' : '0%'}"></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('total-score').innerText = `${completed}/${amalan.length} Amalan`;
+            
+            const badge = document.getElementById('score-badge');
+            if (completed === amalan.length) { 
+                badge.innerText = "ISTIQOMAH 🔥"; 
+                badge.className = "px-3 py-1 bg-amber-500 text-white text-[10px] font-bold rounded-full shadow-sm"; 
+            } else if (completed >= 7) { 
+                badge.innerText = "MUMTAZ ✨"; 
+                badge.className = "px-3 py-1 bg-emerald-600 text-white text-[10px] font-bold rounded-full shadow-sm"; 
+            } else { 
+                badge.innerText = "SEMANGAT 💪"; 
+                badge.className = "px-3 py-1 bg-blue-500 text-white text-[10px] font-bold rounded-full shadow-sm"; 
+            }
+
+            saveHistory(completed);
+        }
+
+        function saveHistory(score) {
+            let history = JSON.parse(localStorage.getItem('ramadhan_history') || '{}');
+            const today = new Date().toISOString().split('T')[0];
+            history[today] = score;
+            localStorage.setItem('ramadhan_history', JSON.stringify(history));
+        }
+
+        function renderMonthlyChart(days) {
+            const ctx = document.getElementById('monthlyChart').getContext('2d');
+            const history = JSON.parse(localStorage.getItem('ramadhan_history') || '{}');
+            const labels = [];
+            const data = [];
+            
+            for (let i = days - 1; i >= 0; i--) {
+                const d = new Date();
+                d.setDate(d.getDate() - i);
+                const dateStr = d.toISOString().split('T')[0];
+                const label = days > 7 
+                    ? d.getDate() + '/' + (d.getMonth() + 1)
+                    : d.toLocaleDateString('id-ID', { weekday: 'short' });
+                labels.push(label);
+                data.push(history[dateStr] || 0);
+            }
+
+            if (myChart) myChart.destroy();
+
+            myChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Skor Amalan',
+                        data: data,
+                        borderColor: '#059669',
+                        backgroundColor: 'rgba(5, 150, 105, 0.1)',
+                        fill: true,
+                        tension: 0.3,
+                        borderWidth: 3,
+                        pointRadius: 4,
+                        pointBackgroundColor: '#059669'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: amalan.length,
+                            ticks: { stepSize: 2, font: { size: 9 } },
+                            grid: { color: '#f3f4f6' }
+                        },
+                        x: {
+                            ticks: { font: { size: 9 }, maxRotation: 0 },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        async function syncToCloud() {
+            const payload = {
+                juz: localStorage.getItem('ramadhan_juz') || 0,
+                checklist: JSON.parse(localStorage.getItem('ramadhan_checklist') || '{}'),
+                history: JSON.parse(localStorage.getItem('ramadhan_history') || '{}')
+            };
+            try {
+                await fetch(GOOGLE_SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    body: JSON.stringify(payload)
+                });
+            } catch (e) {
+                console.error("Sinkronisasi gagal");
+            }
+        }
+
+        async function fetchNewHadits() {
+            const container = document.getElementById('hadits-content');
+            container.innerHTML = `<div class="animate-pulse space-y-3"><div class="h-4 bg-gray-100 rounded w-full"></div><div class="h-10 bg-gray-50 rounded-xl w-full"></div></div>`;
+            
+            const useLocal = Math.random() > 0.4;
+            if (useLocal) {
+                const h = ramadhanHadits[Math.floor(Math.random() * ramadhanHadits.length)];
+                renderHaditsUI(h.arab, h.id, h.perawi);
+            } else {
+                try {
+                    const res = await fetch(`https://api.myquran.com/v2/hadits/bukhari/${Math.floor(Math.random()*100)+1}`);
+                    const data = await res.json();
+                    if (data.status && data.data) {
+                        renderHaditsUI(data.data.arab, data.data.id, `HR. Bukhari No. ${data.data.no}`);
+                    } else throw new Error();
+                } catch (e) {
+                    const h = ramadhanHadits[0];
+                    renderHaditsUI(h.arab, h.id, h.perawi);
+                }
+            }
+        }
+
+        function renderHaditsUI(arab, id, perawi) {
+            const container = document.getElementById('hadits-content');
+            container.innerHTML = `
+                <div class="text-right">
+                    <p class="font-arabic text-xl text-gray-800 dir-rtl leading-loose" dir="rtl">${arab}</p>
+                </div>
+                <div class="bg-emerald-50 p-4 rounded-2xl border border-emerald-100">
+                    <p class="text-sm text-gray-700 leading-relaxed font-medium">"${id}"</p>
+                    <div class="mt-3 pt-2 border-t border-emerald-200/50">
+                        <span class="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Perawi: ${perawi}</span>
+                    </div>
+                </div>`;
+        }
+
+        function renderPrayerTimes() {
+            const container = document.getElementById('prayer-times-container');
+            container.innerHTML = lockedPrayers.map(p => `
+                <div class="p-2 border border-gray-100 rounded-xl bg-gray-50 ${p.type === 'maghrib' ? 'buka-puasa' : ''}">
+                    <p class="text-[9px] text-gray-400 font-bold uppercase">${p.label}</p>
+                    <p class="text-sm font-bold text-gray-700">${p.time}</p>
+                </div>`).join('');
+        }
+
+        function updateQuran(e) {
+            const juz = parseFloat(document.getElementById('juz-input').value) || 0;
+            localStorage.setItem('ramadhan_juz', juz);
+            updateUI(juz);
+            syncToCloud();
+            e.target.innerText = "Tersimpan! ✓";
+            setTimeout(() => e.target.innerText = "Simpan & Sync", 2000);
+        }
+
+        function updateUI(juz) {
+            const percent = Math.min(100, Math.round((juz / 30) * 100));
+            document.getElementById('quran-status').innerText = `Juz ${juz}`;
+            document.getElementById('quran-percent').innerText = `${percent}% menuju Khatam`;
+            const circle = document.getElementById('progress-circle');
+            const circumference = 28 * 2 * Math.PI;
+            circle.style.strokeDasharray = circumference;
+            circle.style.strokeDashoffset = circumference - (percent / 100 * circumference);
+        }
+
+        function updateDateTime() {
+            const now = new Date();
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            const masehi = now.toLocaleDateString('id-ID', options);
+            document.getElementById('full-date').innerText = masehi;
+        }
+
+        function initApp() {
+            updateDateTime();
+            const container = document.getElementById('checklist-container');
+            const savedChecklist = JSON.parse(localStorage.getItem('ramadhan_checklist') || '{}');
+            const savedJuz = localStorage.getItem('ramadhan_juz') || 0;
+
+            container.innerHTML = amalan.map(item => `
+                <div>
+                    <input type="checkbox" id="${item.id}" class="hidden custom-checkbox" 
+                        onchange="toggleAmalan('${item.id}')" ${savedChecklist[item.id] ? 'checked' : ''}>
+                    <label for="${item.id}" class="flex flex-col items-center justify-center p-3 rounded-xl border border-gray-100 bg-gray-50 text-[10px] font-bold cursor-pointer transition-all min-h-[70px] text-center leading-tight gap-2 shadow-sm hover:shadow-md active:scale-95">
+                        <i class="fa-solid ${item.icon} text-lg text-emerald-700"></i>
+                        <span>${item.label.toUpperCase()}</span>
+                    </label>
+                </div>`).join('');
+
+            document.getElementById('juz-input').value = savedJuz;
+            updateUI(savedJuz);
+            renderPrayerTimes();
+            fetchNewHadits();
+            
+            fetch('https://api.aladhan.com/v1/timingsByAddress?address=Jakarta&method=20')
+                .then(r => r.json())
+                .then(d => {
+                    if(d.data && d.data.date) {
+                        const h = d.data.date.hijri;
+                        document.getElementById('hijri-date').innerText = `${h.day} ${h.month.en} ${h.year} H`;
+                    }
+                }).catch(() => {
+                    document.getElementById('hijri-date').innerText = "Ramadhan 1446 H";
+                });
+        }
+
+        function toggleAmalan(id) {
+            const savedChecklist = JSON.parse(localStorage.getItem('ramadhan_checklist') || '{}');
+            savedChecklist[id] = document.getElementById(id).checked;
+            localStorage.setItem('ramadhan_checklist', JSON.stringify(savedChecklist));
+            renderStats();
+            syncToCloud();
+        }
+
+        window.onload = initApp;
+    </script>
+</body>
+</html>
